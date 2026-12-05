@@ -3,12 +3,22 @@
 A small native macOS menu-bar app for the **Soundcore Liberty 5 Pro** earbuds —
 change their settings from your Mac instead of reaching for the phone app.
 
-<!-- Screenshots: add to docs/screenshots/ and uncomment
-<p>
-  <img src="docs/screenshots/sound.png" width="360">
-  <img src="docs/screenshots/eq.png" width="360">
-</p>
--->
+<table>
+  <tr>
+    <td><img src="docs/screenshots/sound.png" width="300" alt="Sound: noise control modes and strength"></td>
+    <td><img src="docs/screenshots/eq.png" width="300" alt="EQ: 8-band custom curve"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/controls.png" width="300" alt="Controls: tap gestures per earbud, touch sensitivity"></td>
+    <td><img src="docs/screenshots/settings.png" width="300" alt="Settings: behaviour, sounds and device info"></td>
+  </tr>
+  <tr>
+    <td><img src="docs/screenshots/settings-behaviour.png" width="300" alt="Settings: wear detection, multipoint, auto power-off, prompt tones"></td>
+    <td><img src="docs/screenshots/not-connected.png" width="300" alt="Waiting for the earbuds to connect"></td>
+  </tr>
+</table>
+
+<sub>Screenshots use demo mode (`-SoundBarDemo YES`), so all values are made up.</sub>
 
 ## Features
 
@@ -52,6 +62,13 @@ service) using Soundcore's binary packet protocol: a state request returns
 battery, firmware and all settings as tag–length–value fields, and each
 setting has its own write command. After every change the app re-reads the
 state, so the UI always shows what the earbuds actually report.
+
+For screenshots or trying the UI without earbuds, launch in demo mode
+(fake data, no Bluetooth); `-SoundBarTab` picks the starting tab:
+
+```sh
+open SoundBar.app --args -SoundBarDemo YES -SoundBarTab eq
+```
 
 The developer log (hammer button) shows every packet sent and received, with
 the meaning of each state field.

@@ -14,7 +14,9 @@ struct MenuBarView: View {
         case sound = "Sound", eq = "EQ", controls = "Controls", settings = "Settings"
     }
 
-    @State private var tab: Tab = .sound
+    @State private var tab: Tab = Tab.allCases.first {
+        $0.rawValue.caseInsensitiveCompare(Demo.initialTab ?? "") == .orderedSame
+    } ?? .sound
     @State private var showDeveloper = false
 
     var body: some View {

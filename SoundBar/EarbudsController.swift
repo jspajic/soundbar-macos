@@ -75,6 +75,14 @@ final class EarbudsController: NSObject {
     // MARK: - Lifecycle
 
     private func start() {
+        if Demo.isEnabled {
+            deviceName = Demo.deviceName
+            state = Demo.state
+            status = .connected
+            write("Demo mode — no Bluetooth, changes only update the UI")
+            return
+        }
+
         // Hear about ANY Bluetooth device connecting, so we notice when the
         // earbuds come out of the case. The selector is called by name.
         connectNotification = IOBluetoothDevice.register(
@@ -340,6 +348,7 @@ final class EarbudsController: NSObject {
     // MARK: - Sending
 
     private func send(_ packet: SoundcorePacket, expectAnswer: Bool = true) {
+        if Demo.isEnabled { return }  // UI already updated optimistically
         guard let channel, status == .connected else {
             write("⚠️ Not connected — dropped \(packet.command)")
             return
