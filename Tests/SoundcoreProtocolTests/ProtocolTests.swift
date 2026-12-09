@@ -172,5 +172,21 @@ struct StateTests {
         #expect(DeviceState(stateBody: bytes("08 02 00 01")).caseBattery == nil)
         #expect(DeviceState(stateBody: bytes("08 02 00 5F")).caseBattery == Battery(level: 95))
         #expect(DeviceState(stateBody: bytes("08 02 80 01")).caseBattery == Battery(level: 1, isCharging: true))
+        // One-bud listening (tag 2 = 00): the absent bud sends the placeholder.
+        // Bytes from a real log, fw 05.54.
+        let oneBud = DeviceState(stateBody: bytes("02 01 00 03 02 00 64 04 02 00 01"))
+        #expect(oneBud.leftBattery == Battery(level: 100))
+        #expect(oneBud.rightBattery == nil)
+        // Both connected (tag 2 = 01): `00 01` is a real 1%.
+        let low = DeviceState(stateBody: bytes("02 01 01 03 02 00 64 04 02 00 01"))
+        #expect(low.rightBattery == Battery(level: 1))
+        // Developer log reads the same way.
+        let oneBudFields = TLV.fields(of: bytes("02 01 00 04 02 00 01"))
+        #expect(StateFieldNames.describe(tag: 4, value: [0x00, 0x01], in: oneBudFields)
+                == "right battery: not reported (bud not connected)")
+        #expect(StateFieldNames.describe(tag: 4, value: [0x00, 0x01], in: [2: [0x01]])
+                == "right battery 1%")
+        // No tag 2: assume placeholder.
+        #expect(DeviceState(stateBody: bytes("04 02 00 01")).rightBattery == nil)
     }
 }
