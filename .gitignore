@@ -14,3 +14,6 @@ DerivedData/
 # Swift Package Manager
 .build/
 .swiftpm/xcode/xcuserdata/
+
+# install.sh build log
+build.log

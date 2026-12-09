@@ -6,7 +6,7 @@ import SwiftUI
 ///   │ battery rings  L  R  case             │
 ///   │ [ Sound | EQ | Controls | Settings ]  │
 ///   │ tab content (scrolls)                 │
-///   └ footer: developer · quit ─────────────┘
+///   └ footer: developer · login · quit ─────┘
 struct MenuBarView: View {
     let controller: EarbudsController
 
@@ -144,6 +144,10 @@ struct MenuBarView: View {
             .toggleStyle(.button)
             .buttonStyle(.borderless)
             .help("Developer log")
+
+            Spacer()
+
+            LaunchAtLoginToggle()
 
             Spacer()
 
