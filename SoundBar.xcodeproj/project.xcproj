@@ -50,6 +50,7 @@
         "ENABLE_USER_SELECTED_FILES": "readonly",
         "GENERATE_INFOPLIST_FILE": "YES",
         "INFOPLIST_KEY_CFBundleDisplayName": "SoundBar",
+        "INFOPLIST_KEY_LSUIElement": "YES",
         "INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription": "Used to control your SoundCore earbuds",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]": "YES",
         "INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]": "YES",
