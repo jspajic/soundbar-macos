@@ -211,8 +211,27 @@ nonisolated struct Battery: Equatable, Sendable {
         isCharging = v[0] & 0x80 != 0
     }
 
-    /// `00 01` in the case tag = "case not reporting" (see `DeviceState`).
-    var isCasePlaceholder: Bool { level <= 1 && !isCharging }
+    /// `00 01` = "not reporting" (see `DeviceState`): sent for the case when no
+    /// bud is in it, and for a bud that isn't connected (one-bud listening).
+    /// It's also what a real 1% looks like, so check tag 2 for buds.
+    var isPlaceholder: Bool { level <= 1 && !isCharging }
+
+    /// Parses a battery tag, mapping the `00 01` placeholder to nil.
+    static func reported(_ v: [UInt8]) -> Battery? {
+        Battery(tagValue: v).flatMap { $0.isPlaceholder ? nil : $0 }
+    }
+
+    /// Parses a bud's battery tag (3 or 4). `bothBudsConnected` is tag 2:
+    /// while it's true, `00 01` is a real 1%; otherwise it's the placeholder
+    /// for the bud that isn't connected. Missing tag 2 counts as "otherwise".
+    static func bud(_ v: [UInt8], bothBudsConnected: Bool?) -> Battery? {
+        bothBudsConnected == true ? Battery(tagValue: v) : reported(v)
+    }
+
+    /// Tag 2 of the state: 01 = both buds connected, 00 = only one.
+    static func bothBudsConnected(in fields: [UInt8: [UInt8]]) -> Bool? {
+        fields[2]?.first.map { $0 != 0 }
+    }
 
     init(level: Int, isCharging: Bool = false) {
         self.level = level
@@ -255,12 +274,17 @@ nonisolated struct DeviceState: Equatable, Sendable {
         let f = TLV.fields(of: body)
         rawFields = f
 
-        leftBattery = f[3].flatMap(Battery.init(tagValue:))
-        rightBattery = f[4].flatMap(Battery.init(tagValue:))
-        // The case only reports its level while a bud sits in it (pogo pins).
-        // With both buds out, the earbuds send a placeholder `00 01` (seen on
-        // fw 05.54) — that's "unknown", not 1%.
-        caseBattery = f[8].flatMap(Battery.init(tagValue:)).flatMap { $0.isCasePlaceholder ? nil : $0 }
+        // A battery the buds can't read comes as a placeholder `00 01` (seen
+        // on fw 05.54): "unknown", not 1%.
+        // - Case: sent while both buds are out (it reports via the pogo pins).
+        // - Bud: sent for the one that isn't connected (one-bud listening).
+        //   Tag 2 says whether both buds are connected (it flips 01 → 00
+        //   exactly when a bud drops out), so while it's 01 a `00 01` is a
+        //   real 1%. Without tag 2, fall back to treating it as unknown.
+        let both = Battery.bothBudsConnected(in: f)
+        leftBattery = f[3].flatMap { Battery.bud($0, bothBudsConnected: both) }
+        rightBattery = f[4].flatMap { Battery.bud($0, bothBudsConnected: both) }
+        caseBattery = f[8].flatMap(Battery.reported)
 
         leftFirmware = f[5]?.printableASCII
         rightFirmware = f[6]?.printableASCII

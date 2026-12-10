@@ -10,15 +10,15 @@ import Foundation
 /// raw dumps.
 nonisolated enum StateFieldNames {
 
-    static func describe(tag: UInt8, value v: [UInt8]) -> String? {
+    /// `fields` is the whole state the value came from: some fields only make
+    /// sense next to others (a bud's `00 01` battery depends on tag 2).
+    static func describe(tag: UInt8, value v: [UInt8], in fields: [UInt8: [UInt8]] = [:]) -> String? {
         switch tag {
         case 1:  return "host device? (?)"
-        case 2:  return "both buds connected? (?)"
-        case 3:  return battery("left battery", v)
-        case 4:  return battery("right battery", v)
-        case 8:
-            if let b = Battery(tagValue: v), b.isCasePlaceholder { return "case battery: not reported (buds out of case)" }
-            return battery("case battery", v)
+        case 2:  return v.first.map { $0 != 0 ? "both buds connected" : "one bud connected" }
+        case 3:  return budBattery("left battery", v, fields)
+        case 4:  return budBattery("right battery", v, fields)
+        case 8:  return battery("case battery", v, missing: "buds out of case")
         case 5:  return "left firmware"
         case 6:  return "right firmware"
         case 7:  return "serial number (model code + Bluetooth address)"
@@ -47,7 +47,16 @@ nonisolated enum StateFieldNames {
         }
     }
 
-    private static func battery(_ name: String, _ v: [UInt8]) -> String? {
-        Battery(tagValue: v).map { "\(name) \($0.level)%\($0.isCharging ? " ⚡︎" : "")" }
+    private static func budBattery(_ name: String, _ v: [UInt8], _ fields: [UInt8: [UInt8]]) -> String? {
+        guard Battery(tagValue: v) != nil else { return nil }
+        if Battery.bud(v, bothBudsConnected: Battery.bothBudsConnected(in: fields)) == nil {
+            return "\(name): not reported (bud not connected)"
+        }
+        return battery(name, v)
+    }
+
+    private static func battery(_ name: String, _ v: [UInt8], missing: String? = nil) -> String? {
+        if let missing, let b = Battery(tagValue: v), b.isPlaceholder { return "\(name): not reported (\(missing))" }
+        return Battery(tagValue: v).map { "\(name) \($0.level)%\($0.isCharging ? " ⚡︎" : "")" }
     }
 }

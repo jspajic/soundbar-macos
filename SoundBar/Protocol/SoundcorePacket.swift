@@ -170,8 +170,9 @@ nonisolated enum TLV {
 
     /// Debug: one line per field, with its meaning when we know it.
     static func dump(_ body: [UInt8]) -> [String] {
-        fields(of: body).sorted { $0.key < $1.key }.map { tag, value in
-            line(tag: tag, value: value, prefix: value.hex)
+        let all = fields(of: body)
+        return all.sorted { $0.key < $1.key }.map { tag, value in
+            line(tag: tag, value: value, prefix: value.hex, in: all)
         }
     }
 
@@ -181,14 +182,14 @@ nonisolated enum TLV {
             let before = old[tag], after = new[tag]
             guard before != after else { return nil }
             let change = "\(before?.hex ?? "(missing)")  →  \(after?.hex ?? "(missing)")"
-            return line(tag: tag, value: after ?? [], prefix: change)
+            return line(tag: tag, value: after ?? [], prefix: change, in: new)
         }
     }
 
-    private static func line(tag: UInt8, value: [UInt8], prefix: String) -> String {
+    private static func line(tag: UInt8, value: [UInt8], prefix: String, in fields: [UInt8: [UInt8]]) -> String {
         var line = "  tag \(String(format: "%3d", tag))  \(prefix)"
         if let text = value.printableASCII { line += "   \"\(text)\"" }
-        if let meaning = StateFieldNames.describe(tag: tag, value: value) {
+        if let meaning = StateFieldNames.describe(tag: tag, value: value, in: fields) {
             line += "   ⇒ \(meaning)"
         }
         return line
