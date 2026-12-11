@@ -4,6 +4,7 @@ import SwiftUI
 struct SettingsView: View {
     let controller: EarbudsController
     let state: DeviceState
+    @AppStorage(ChangeAlertPreference.defaultsKey) private var alertPreference = ChangeAlertPreference.external
 
     var body: some View {
         VStack(spacing: 12) {
@@ -30,6 +31,26 @@ struct SettingsView: View {
 
             Card(title: "Sounds") {
                 toggles([.touchTone, .wearingTone, .lowBatteryPrompt])
+            }
+
+            Card(title: "Alerts") {
+                HStack {
+                    Text("Show changes on screen")
+                    Spacer()
+                    Picker("Show changes on screen", selection: $alertPreference) {
+                        ForEach(ChangeAlertPreference.allCases, id: \.self) { Text($0.title) }
+                    }
+                    .labelsHidden()
+                    .controlSize(.small)
+                    .fixedSize()
+                    .onChange(of: alertPreference) { _, new in
+                        if new != .off { ChangeHUD.shared.show(.sample) }  // preview
+                    }
+                }
+                Text("A short alert when the earbuds connect or disconnect, and when noise control or a setting changes — e.g. when you switch modes by tapping an earbud.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                    .fixedSize(horizontal: false, vertical: true)
             }
 
             Card(title: "About") {

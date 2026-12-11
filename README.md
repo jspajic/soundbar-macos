@@ -31,6 +31,9 @@ change their settings from your Mac instead of reaching for the phone app.
 - **Settings** — LDAC, multipoint, wear detection, sound field, Easy Chat,
   wind-noise reduction, prompt tones, auto power-off
 - **Info** — firmware and serial number
+- **Alerts** — a small on-screen HUD when the earbuds connect (with battery
+  levels) or disconnect, and when noise control or a setting changes, e.g.
+  when you switch modes by tapping an earbud (Settings → Alerts)
 - Connects automatically when the earbuds connect to the Mac
 
 ## Requirements

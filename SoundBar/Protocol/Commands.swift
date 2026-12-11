@@ -19,6 +19,10 @@ nonisolated enum Commands {
     static let setTouchSensitivity = Command(0x04, 0x85)
     static let setButton = Command(0x04, 0x8C)
     static let setSoundMode = Command(0x06, 0x81)
+    /// Sent by the earbuds on their own when the sound mode changes (tap /
+    /// press on a bud, or another device). Body starts [ambient, ncMode, …];
+    /// we only use it as a cue to re-read the state.
+    static let soundModeChanged = Command(0x06, 0x01)
     static let readTones = Command(0x41, 0x07)
     static let readSwitches = Command(0x41, 0x08)
     static let writeTones = Command(0x41, 0x87)

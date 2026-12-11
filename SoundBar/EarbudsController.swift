@@ -63,6 +63,12 @@ final class EarbudsController: NSObject {
     private var didQuerySDP = false
     /// Set when the user pressed Disconnect, so we don't auto-reconnect.
     private var userDisconnected = false
+    /// No change alerts right after connecting: the first reads would "change"
+    /// whatever was left over from the last session.
+    private var alertsMutedUntil = ContinuousClock.now
+    /// Set when the channel opens; the "Connected" alert waits for the first
+    /// state packet so it can show fresh battery levels.
+    private var announceConnected = false
 
     private static let pollInterval: Duration = .seconds(60)
     private static let maxOpenAttempts = 3
@@ -138,6 +144,8 @@ final class EarbudsController: NSObject {
 
     @objc private func bluetoothDeviceDisconnected(_ note: IOBluetoothUserNotification, device: IOBluetoothDevice) {
         write("Earbuds disconnected from the Mac")
+        // macOS sometimes reports the same disconnect twice: announce once.
+        if status != .earbudsAway { announceConnection(.disconnected(deviceName)) }
         closeChannel()
         status = .earbudsAway
     }
@@ -214,6 +222,8 @@ final class EarbudsController: NSObject {
         openAttempts = 0
         status = .connected
         warning = nil
+        alertsMutedUntil = .now + .seconds(4)
+        announceConnected = true
         write("✅ Connected")
         refresh()
         readSwitches()
@@ -294,7 +304,9 @@ final class EarbudsController: NSObject {
         guard var mode = state?.soundMode else { return }
         change(&mode)
         guard mode != state?.soundMode else { return }
+        let old = state
         state?.soundMode = mode
+        announceChanges(from: old, byUser: true)
         send(Commands.soundMode(mode))
         confirmSoon()
     }
@@ -308,14 +320,18 @@ final class EarbudsController: NSObject {
 
     /// Applies a custom curve (this also switches the preset to "Custom").
     func setCustomEQ(_ gains: [Float]) {
+        let old = state
         state?.customEQ = gains
         state?.eqPreset = .custom
+        announceChanges(from: old, byUser: true)
         send(Commands.customEQ(gains))
         confirmSoon()
     }
 
     func setSwitch(_ s: Switch, _ on: Bool) {
+        let old = state
         state?.switches[s] = on
+        announceChanges(from: old, byUser: true)
         send(Commands.write(s, on))   // the echo confirms it (see handle)
         if s == .ldac || s == .easyChat { confirmSoon() }  // also in tag 27
     }
@@ -336,13 +352,36 @@ final class EarbudsController: NSObject {
 
     /// Re-read the state shortly after a change. Debounced: several quick
     /// changes (e.g. dragging a slider) cause one refresh.
-    private func confirmSoon() {
+    private func confirmSoon(after delay: Duration = .milliseconds(600)) {
         confirmTask?.cancel()
         confirmTask = Task { [weak self] in
-            try? await Task.sleep(for: .milliseconds(600))
+            try? await Task.sleep(for: delay)
             guard !Task.isCancelled else { return }
             self?.refresh()
         }
+    }
+
+    // MARK: - Change alerts
+
+    /// Shows the on-screen alert for whatever changed between `old` and the
+    /// current state, if the user's preference allows it.
+    private func announceChanges(from old: DeviceState?, byUser: Bool) {
+        guard let old, let new = state else { return }
+        switch ChangeAlertPreference.current {
+        case .off: return
+        case .external: if byUser { return }
+        case .all: break
+        }
+        guard byUser || ContinuousClock.now >= alertsMutedUntil else { return }
+        if let alert = ChangeAlert.changes(from: old, to: new).first {
+            ChangeHUD.shared.show(alert)
+        }
+    }
+
+    /// Connected / disconnected. Shown unless alerts are off.
+    private func announceConnection(_ alert: ChangeAlert) {
+        guard ChangeAlertPreference.current != .off else { return }
+        ChangeHUD.shared.show(alert)
     }
 
     // MARK: - Sending
@@ -400,7 +439,8 @@ final class EarbudsController: NSObject {
         switch packet.command {
         case Commands.requestState:
             let new = DeviceState(stateBody: packet.body).keepingSwitches(from: state)
-            if let old = state {
+            let old = state
+            if let old {
                 let changes = TLV.diff(from: old.rawFields, to: new.rawFields)
                 write(changes.isEmpty ? "← state (unchanged)" : "← state changed:")
                 changes.forEach(write)
@@ -409,6 +449,12 @@ final class EarbudsController: NSObject {
                 TLV.dump(packet.body).forEach(write)
             }
             state = new
+            if announceConnected {
+                announceConnected = false
+                announceConnection(.connected(deviceName, state: new))
+            } else {
+                announceChanges(from: old, byUser: false)
+            }
             if let c = new.caseBattery {
                 lastCaseBattery = (c.level, .now)
                 UserDefaults.standard.set(c.level, forKey: "lastCaseBatteryLevel")
@@ -428,7 +474,15 @@ final class EarbudsController: NSObject {
             let on = packet.body[1] != 0
             write("← \(s) = \(on)")
             if state == nil { state = DeviceState() }
+            let old = state
             state?.switches[s] = on
+            announceChanges(from: old, byUser: false)
+
+        // The mode was changed on the earbuds: read the full state right away
+        // instead of waiting for the next poll (that's what fires the alert).
+        case Commands.soundModeChanged:
+            write("← \(packet.command) \(packet.body.hex) (sound mode changed on the earbuds)")
+            confirmSoon(after: .milliseconds(150))
 
         default:
             // ACKs for 06 81, 04 8c, 03 8a, 01 86, 04 85 … — confirmed by the
